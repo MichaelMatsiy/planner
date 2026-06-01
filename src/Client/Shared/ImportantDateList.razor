@@ -1,0 +1,94 @@
+@inject ApiService Api
+
+<div class="d-flex align-center mb-4">
+    <MudText Typo="Typo.h6" Style="font-weight:600; flex:1;">Important Dates</MudText>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="ToggleAdd">Add</MudButton>
+</div>
+
+@if (_adding)
+{
+    <MudPaper Class="pa-4 mb-4" Elevation="0" Style="border:1px solid var(--mud-palette-primary); border-radius:8px;">
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="7">
+                <MudTextField @bind-Value="_newTitle" Label="Title / description" Variant="Variant.Outlined" Dense="true" />
+            </MudItem>
+            <MudItem xs="12" sm="3">
+                <MudDatePicker @bind-Date="_newDate" Label="Date" Variant="Variant.Outlined" Dense="true" />
+            </MudItem>
+            <MudItem xs="12" sm="2" Class="d-flex align-end gap-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="AddDate">Save</MudButton>
+                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ToggleAdd">Cancel</MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+}
+
+@if (Dates.Count == 0 && !_adding)
+{
+    <MudText Style="color:var(--mud-palette-text-secondary);">No important dates added yet.</MudText>
+}
+else
+{
+    <MudPaper Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:8px; overflow:hidden;">
+        @foreach (var (d, i) in Dates.Select((d, i) => (d, i)))
+        {
+            <div class="d-flex align-center px-4 py-3 @(i < Dates.Count - 1 ? "payment-row-divider" : "")"
+                 Style="gap:12px;">
+                <MudCheckBox T="bool" Value="@d.IsCompleted" ValueChanged="@(v => ToggleComplete(d, v))" Color="Color.Primary" Dense="true" />
+                <MudText Style="@(d.IsCompleted ? "flex:1; text-decoration:line-through; color:var(--mud-palette-text-secondary);" : "flex:1;")">
+                    @d.Title
+                </MudText>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Style="color:var(--mud-palette-secondary);">
+                    @d.Date.ToString("MMM d")
+                </MudChip>
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
+                               Style="color:var(--mud-palette-text-secondary);"
+                               OnClick="@(() => DeleteDate(d))" />
+            </div>
+        }
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public int MonthId { get; set; }
+    [Parameter] public List<ImportantDateDto> Dates { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool _adding;
+    private string _newTitle = "";
+    private DateTime? _newDate = DateTime.Today;
+
+    private void ToggleAdd()
+    {
+        _adding = !_adding;
+        _newTitle = "";
+        _newDate = DateTime.Today;
+    }
+
+    private async Task AddDate()
+    {
+        if (string.IsNullOrWhiteSpace(_newTitle) || _newDate is null) return;
+        var result = await Api.CreateDateAsync(MonthId, new CreateImportantDateRequest
+        {
+            Title = _newTitle,
+            Date = DateOnly.FromDateTime(_newDate.Value)
+        });
+        if (result is not null)
+        {
+            _adding = false;
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private async Task ToggleComplete(ImportantDateDto d, bool val)
+    {
+        await Api.UpdateDateAsync(MonthId, d.Id, new UpdateImportantDateRequest { IsCompleted = val });
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task DeleteDate(ImportantDateDto d)
+    {
+        await Api.DeleteDateAsync(MonthId, d.Id);
+        await OnChanged.InvokeAsync();
+    }
+}

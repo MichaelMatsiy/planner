@@ -1,0 +1,77 @@
+@inject ApiService Api
+
+<div class="d-flex align-center mb-4">
+    <MudText Typo="Typo.h6" Style="font-weight:600; flex:1;">Tasks</MudText>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="ToggleAdd">Add</MudButton>
+</div>
+
+@if (_adding)
+{
+    <MudPaper Class="pa-4 mb-4" Elevation="0" Style="border:1px solid var(--mud-palette-primary); border-radius:8px;">
+        <div class="d-flex gap-2 align-end">
+            <MudTextField @bind-Value="_newTitle" Label="Task title" Variant="Variant.Outlined" Dense="true" Style="flex:1;" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="AddTask">Save</MudButton>
+            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ToggleAdd">Cancel</MudButton>
+        </div>
+    </MudPaper>
+}
+
+@if (Tasks.Count == 0 && !_adding)
+{
+    <MudText Style="color:var(--mud-palette-text-secondary);">No tasks yet. Add tasks to track what needs to be done this month.</MudText>
+}
+else
+{
+    var done = Tasks.Count(t => t.IsCompleted);
+    var total = Tasks.Count;
+    <div class="d-flex align-center mb-3">
+        <MudProgressLinear Value="@(total == 0 ? 0 : (double)done / total * 100)" Color="Color.Primary" Style="flex:1; height:6px; border-radius:3px;" />
+        <MudText Typo="Typo.caption" Class="ml-3" Style="color:var(--mud-palette-text-secondary); white-space:nowrap;">@done / @total</MudText>
+    </div>
+
+    <MudPaper Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:8px; overflow:hidden;">
+        @foreach (var (t, i) in Tasks.Select((t, i) => (t, i)))
+        {
+            <div class="d-flex align-center px-4 py-3 @(i < Tasks.Count - 1 ? "payment-row-divider" : "")"
+                 Style="gap:12px;">
+                <MudCheckBox T="bool" Value="@t.IsCompleted" ValueChanged="@(v => ToggleTask(t, v))" Color="Color.Primary" Dense="true" />
+                <MudText Style="@(t.IsCompleted ? "flex:1; text-decoration:line-through; color:var(--mud-palette-text-secondary);" : "flex:1;")">
+                    @t.Title
+                </MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
+                               Style="color:var(--mud-palette-text-secondary);"
+                               OnClick="@(() => DeleteTask(t))" />
+            </div>
+        }
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public int MonthId { get; set; }
+    [Parameter] public List<MonthTaskDto> Tasks { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool _adding;
+    private string _newTitle = "";
+
+    private void ToggleAdd() { _adding = !_adding; _newTitle = ""; }
+
+    private async Task AddTask()
+    {
+        if (string.IsNullOrWhiteSpace(_newTitle)) return;
+        var result = await Api.CreateTaskAsync(MonthId, new CreateMonthTaskRequest { Title = _newTitle });
+        if (result is not null) { _adding = false; await OnChanged.InvokeAsync(); }
+    }
+
+    private async Task ToggleTask(MonthTaskDto t, bool val)
+    {
+        await Api.UpdateTaskAsync(MonthId, t.Id, new UpdateMonthTaskRequest { IsCompleted = val });
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task DeleteTask(MonthTaskDto t)
+    {
+        await Api.DeleteTaskAsync(MonthId, t.Id);
+        await OnChanged.InvokeAsync();
+    }
+}

@@ -1,0 +1,73 @@
+@page "/months/{Id:int}"
+@inject ApiService Api
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>@(_month?.MonthName ?? "Loading...")</PageTitle>
+
+@if (!Auth.IsAuthenticated)
+{
+    <MudText>Please sign in.</MudText>
+}
+else if (_loading)
+{
+    <div class="d-flex justify-center pa-8">
+        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+    </div>
+}
+else if (_month is null)
+{
+    <MudText>Month not found.</MudText>
+}
+else
+{
+    <div class="d-flex align-center mb-6">
+        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" OnClick="@(() => Nav.NavigateTo("/"))" />
+        <MudText Typo="Typo.h5" Style="font-weight:700; margin-left:8px;">@_month.MonthName</MudText>
+    </div>
+
+    <ExchangeRateBanner />
+
+    <MudTabs Elevation="0" Rounded="false" PanelClass="pt-5" ApplyEffectsToContainer="true" Class="mb-4">
+        <MudTabPanel Text="Payments" Icon="@Icons.Material.Filled.Payment">
+            <PlannedPaymentList MonthId="Id" Payments="_month.PlannedPayments" OnChanged="Reload" />
+        </MudTabPanel>
+        <MudTabPanel Text="Dates" Icon="@Icons.Material.Filled.Event">
+            <ImportantDateList MonthId="Id" Dates="_month.ImportantDates" OnChanged="Reload" />
+        </MudTabPanel>
+        <MudTabPanel Text="Tasks" Icon="@Icons.Material.Filled.CheckBox">
+            <TaskList MonthId="Id" Tasks="_month.Tasks" OnChanged="Reload" />
+        </MudTabPanel>
+        <MudTabPanel Text="Budget" Icon="@Icons.Material.Filled.BarChart">
+            <BudgetSection MonthId="Id" Transactions="_month.Transactions" OnChanged="Reload" />
+        </MudTabPanel>
+    </MudTabs>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private MonthDetailDto? _month;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+        await Reload();
+    }
+
+    protected override async Task OnParametersSetAsync() => await Reload();
+
+    private async Task Reload()
+    {
+        if (!Auth.IsAuthenticated) return;
+        _loading = _month is null;
+        _month = await Api.GetMonthAsync(Id);
+        _loading = false;
+        StateHasChanged();
+    }
+}

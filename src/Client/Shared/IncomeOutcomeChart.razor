@@ -1,0 +1,59 @@
+@using ApexCharts
+@code {
+    [Parameter] public List<TransactionDto> Transactions { get; set; } = new();
+
+    private List<BarItem> _items = new();
+    private ApexChartOptions<BarItem> _options = new();
+
+    protected override void OnParametersSet()
+    {
+        var currencies = new[] { "EUR", "PLN", "UAH" };
+        _items = currencies.Select(c => new BarItem(
+            c,
+            Transactions.Where(t => t.Type == "Income" && t.Currency == c).Sum(t => t.Amount),
+            Transactions.Where(t => t.Type == "Outcome" && t.Currency == c).Sum(t => t.Amount)
+        )).ToList();
+
+        _options = new ApexChartOptions<BarItem>
+        {
+            Theme = new Theme { Mode = Mode.Dark },
+            Chart = new Chart { Background = "transparent", Toolbar = new Toolbar { Show = false } },
+            PlotOptions = new PlotOptions { Bar = new PlotOptionsBar { ColumnWidth = "50%", BorderRadius = 4 } },
+            Legend = new Legend { Position = LegendPosition.Top }
+        };
+    }
+
+    public class BarItem
+    {
+        public string Currency { get; set; }
+        public decimal Income { get; set; }
+        public decimal Outcome { get; set; }
+        public BarItem(string currency, decimal income, decimal outcome) { Currency = currency; Income = income; Outcome = outcome; }
+    }
+}
+
+@if (!_items.Any(x => x.Income > 0 || x.Outcome > 0))
+{
+    <div class="d-flex align-center justify-center" style="height:220px;">
+        <MudText Style="color:var(--mud-palette-text-secondary);">No transactions</MudText>
+    </div>
+}
+else
+{
+    <ApexChart TItem="BarItem" Options="_options" Height="220">
+        <ApexPointSeries TItem="BarItem"
+                         Items="_items"
+                         Name="Income"
+                         SeriesType="SeriesType.Bar"
+                         XValue="@(x => x.Currency)"
+                         YValue="@(x => x.Income)"
+                         Color="#4CAF50" />
+        <ApexPointSeries TItem="BarItem"
+                         Items="_items"
+                         Name="Outcome"
+                         SeriesType="SeriesType.Bar"
+                         XValue="@(x => x.Currency)"
+                         YValue="@(x => x.Outcome)"
+                         Color="#F44336" />
+    </ApexChart>
+}

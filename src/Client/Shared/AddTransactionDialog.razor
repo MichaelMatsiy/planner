@@ -1,0 +1,58 @@
+@inject ApiService Api
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudSelect @bind-Value="_req.Type" Label="Type" Variant="Variant.Outlined">
+                <MudSelectItem Value=@("Income")>Income</MudSelectItem>
+                <MudSelectItem Value=@("Outcome")>Outcome</MudSelectItem>
+            </MudSelect>
+            <MudNumericField @bind-Value="_req.Amount" Label="Amount" Variant="Variant.Outlined" Format="F2" Min="0.01m" />
+            <MudSelect @bind-Value="_req.Currency" Label="Currency" Variant="Variant.Outlined">
+                <MudSelectItem Value=@("EUR")>EUR — Euro</MudSelectItem>
+                <MudSelectItem Value=@("PLN")>PLN — Polish Złoty</MudSelectItem>
+                <MudSelectItem Value=@("UAH")>UAH — Ukrainian Hryvnia</MudSelectItem>
+            </MudSelect>
+            <MudSelect @bind-Value="_req.CategoryId" Label="Category" Variant="Variant.Outlined">
+                @foreach (var cat in FilteredCategories)
+                {
+                    <MudSelectItem Value="@cat.Id">
+                        <div class="d-flex align-center gap-2">
+                            <span style="width:10px;height:10px;border-radius:50%;background:@cat.Color;display:inline-block;"></span>
+                            @cat.Name
+                        </div>
+                    </MudSelectItem>
+                }
+            </MudSelect>
+            <MudDatePicker @bind-Date="_date" Label="Date" Variant="Variant.Outlined" />
+            <MudTextField @bind-Value="_req.Notes" Label="Notes (optional)" Variant="Variant.Outlined" Lines="2" />
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Submit" Disabled="@(_req.Amount <= 0 || _req.CategoryId == 0)">Add</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public List<CategoryDto> Categories { get; set; } = [];
+
+    private CreateTransactionRequest _req = new()
+    {
+        Type = "Outcome",
+        Currency = "EUR",
+        Date = DateOnly.FromDateTime(DateTime.Today)
+    };
+    private DateTime? _date = DateTime.Today;
+
+    private List<CategoryDto> FilteredCategories => Categories.Where(c => c.Type == _req.Type).ToList();
+
+    private void Submit()
+    {
+        if (_date.HasValue) _req.Date = DateOnly.FromDateTime(_date.Value);
+        MudDialog.Close(DialogResult.Ok(_req));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

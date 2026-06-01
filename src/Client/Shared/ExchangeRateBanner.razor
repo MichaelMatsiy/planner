@@ -1,0 +1,33 @@
+@inject ApiService Api
+@implements IDisposable
+
+@if (_rates is not null)
+{
+    <MudPaper Class="pa-3 mb-5 d-flex align-center gap-4 flex-wrap" Elevation="0"
+              Style="border:1px solid var(--mud-palette-lines-default); border-radius:8px; background:var(--mud-palette-background-gray);">
+        <MudIcon Icon="@Icons.Material.Filled.CurrencyExchange" Size="Size.Small" Style="color:var(--mud-palette-text-secondary);" />
+        <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary);">Live rates (EUR base):</MudText>
+        <MudText Typo="Typo.caption" Style="font-weight:600;">1 EUR = <span style="color:#E53935;">@_rates.PLN.ToString("F2") PLN</span></MudText>
+        <MudText Typo="Typo.caption" Style="font-weight:600;">1 EUR = <span style="color:#1E88E5;">@_rates.UAH.ToString("F2") UAH</span></MudText>
+        <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary);">@_rates.FetchedAt.ToLocalTime().ToString("HH:mm")</MudText>
+    </MudPaper>
+}
+
+@code {
+    private ExchangeRateDto? _rates;
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Fetch();
+        _timer = new Timer(_ => InvokeAsync(Fetch), null, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+    }
+
+    private async Task Fetch()
+    {
+        _rates = await Api.GetExchangeRatesAsync();
+        StateHasChanged();
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

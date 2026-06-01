@@ -1,0 +1,113 @@
+@inject ApiService Api
+@inject ISnackbar Snackbar
+
+<div class="d-flex align-center mb-4">
+    <MudText Typo="Typo.h6" Style="font-weight:600; flex:1;">Planned Payments</MudText>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="ToggleAdd">Add</MudButton>
+</div>
+
+@if (_adding)
+{
+    <MudPaper Class="pa-4 mb-4" Elevation="0" Style="border:1px solid var(--mud-palette-primary); border-radius:8px;">
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="5">
+                <MudTextField @bind-Value="_newName" Label="Payment name" Variant="Variant.Outlined" Dense="true" />
+            </MudItem>
+            <MudItem xs="6" sm="3">
+                <MudNumericField @bind-Value="_newAmount" Label="Amount" Variant="Variant.Outlined" Dense="true" Format="F2" />
+            </MudItem>
+            <MudItem xs="6" sm="2">
+                <MudSelect @bind-Value="_newCurrency" Label="Currency" Variant="Variant.Outlined" Dense="true">
+                    <MudSelectItem Value=@("EUR")>EUR</MudSelectItem>
+                    <MudSelectItem Value=@("PLN")>PLN</MudSelectItem>
+                    <MudSelectItem Value=@("UAH")>UAH</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="2" Class="d-flex align-end gap-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="AddPayment">Save</MudButton>
+                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ToggleAdd">Cancel</MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+}
+
+@if (Payments.Count == 0 && !_adding)
+{
+    <MudText Style="color:var(--mud-palette-text-secondary);">No planned payments. Add one or set up templates on the dashboard.</MudText>
+}
+else
+{
+    <MudPaper Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:8px; overflow:hidden;">
+        @foreach (var (p, i) in Payments.Select((p, i) => (p, i)))
+        {
+            <div class="d-flex align-center px-4 py-3 @(i < Payments.Count - 1 ? "payment-row-divider" : "")"
+                 Style="gap:12px;">
+                <MudCheckBox T="bool" Value="@p.IsPaid" ValueChanged="@(v => TogglePaid(p, v))" Color="Color.Primary" Dense="true" />
+                <MudText Style="@(p.IsPaid ? "flex:1; text-decoration:line-through; color:var(--mud-palette-text-secondary);" : "flex:1;")">
+                    @p.Name
+                </MudText>
+                <CurrencyBadge Currency="@p.Currency" />
+                <MudText Style="font-weight:600; min-width:80px; text-align:right;">@p.Amount.ToString("N2")</MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
+                               Style="color:var(--mud-palette-text-secondary);"
+                               OnClick="@(() => DeletePayment(p))" />
+            </div>
+        }
+    </MudPaper>
+
+    var totals = Payments.GroupBy(p => p.Currency)
+        .Select(g => (Currency: g.Key, Total: g.Sum(p => p.Amount), Paid: g.Where(p => p.IsPaid).Sum(p => p.Amount)));
+    <div class="d-flex gap-4 mt-3">
+        @foreach (var t in totals)
+        {
+            <MudChip T="string" Variant="Variant.Outlined" Size="Size.Small">
+                @t.Currency: @t.Paid.ToString("N0") / @t.Total.ToString("N0")
+            </MudChip>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public int MonthId { get; set; }
+    [Parameter] public List<PlannedPaymentDto> Payments { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool _adding;
+    private string _newName = "";
+    private decimal _newAmount;
+    private string _newCurrency = "EUR";
+
+    private void ToggleAdd()
+    {
+        _adding = !_adding;
+        _newName = "";
+        _newAmount = 0;
+        _newCurrency = "EUR";
+    }
+
+    private async Task AddPayment()
+    {
+        if (string.IsNullOrWhiteSpace(_newName)) return;
+        var result = await Api.CreatePaymentAsync(MonthId, new CreatePlannedPaymentRequest
+        {
+            Name = _newName, Amount = _newAmount, Currency = _newCurrency
+        });
+        if (result is not null)
+        {
+            _adding = false;
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private async Task TogglePaid(PlannedPaymentDto p, bool val)
+    {
+        await Api.UpdatePaymentAsync(MonthId, p.Id, new UpdatePlannedPaymentRequest { IsPaid = val });
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task DeletePayment(PlannedPaymentDto p)
+    {
+        await Api.DeletePaymentAsync(MonthId, p.Id);
+        await OnChanged.InvokeAsync();
+    }
+}

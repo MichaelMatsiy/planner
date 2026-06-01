@@ -1,0 +1,134 @@
+@inject ApiService Api
+@inject IDialogService DialogService
+
+<div class="d-flex align-center mb-4">
+    <MudText Typo="Typo.h6" Style="font-weight:600; flex:1;">Budget &amp; Transactions</MudText>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenAddTransaction">Add Transaction</MudButton>
+</div>
+
+@if (_categories is not null && Transactions.Count > 0)
+{
+    <MudGrid Spacing="3" Class="mb-6">
+        <MudItem xs="12" md="5">
+            <MudPaper Class="pa-4" Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:12px; height:300px;">
+                <MudText Typo="Typo.subtitle2" Class="mb-2" Style="color:var(--mud-palette-text-secondary);">Spending by Category</MudText>
+                <CategoryPieChart Transactions="Transactions" />
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="7">
+            <MudPaper Class="pa-4" Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:12px; height:300px;">
+                <MudText Typo="Typo.subtitle2" Class="mb-2" Style="color:var(--mud-palette-text-secondary);">Income vs Outcome</MudText>
+                <IncomeOutcomeChart Transactions="Transactions" />
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@if (Transactions.Count == 0)
+{
+    <MudPaper Class="pa-8 d-flex flex-column align-center mb-4" Elevation="0" Style="border:1px dashed var(--mud-palette-lines-default); border-radius:12px;">
+        <MudIcon Icon="@Icons.Material.Outlined.Receipt" Style="font-size:3rem; color:var(--mud-palette-text-secondary);" Class="mb-3" />
+        <MudText Style="color:var(--mud-palette-text-secondary);">No transactions yet. Add income or outcome entries.</MudText>
+    </MudPaper>
+}
+else
+{
+    <div class="d-flex gap-2 mb-3 flex-wrap">
+        @foreach (var currency in new[] { "All", "EUR", "PLN", "UAH" })
+        {
+            <MudChip T="string" Color="@(_filterCurrency == currency ? Color.Primary : Color.Default)"
+                     Variant="@(_filterCurrency == currency ? Variant.Filled : Variant.Outlined)"
+                     Size="Size.Small" OnClick="@(() => _filterCurrency = currency)">@currency</MudChip>
+        }
+        <MudSpacer />
+        @foreach (var type in new[] { "All", "Income", "Outcome" })
+        {
+            <MudChip T="string" Color="@(_filterType == type ? Color.Primary : Color.Default)"
+                     Variant="@(_filterType == type ? Variant.Filled : Variant.Outlined)"
+                     Size="Size.Small" OnClick="@(() => _filterType = type)">@type</MudChip>
+        }
+    </div>
+
+    <MudPaper Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:8px; overflow:hidden;">
+        @foreach (var (t, i) in FilteredTransactions.Select((t, i) => (t, i)))
+        {
+            <div class="d-flex align-center px-4 py-3 @(i < FilteredTransactions.Count - 1 ? "payment-row-divider" : "")"
+                 Style="gap:12px;">
+                <div style="width:8px; height:8px; border-radius:50%; background:@t.CategoryColor; flex-shrink:0;"></div>
+                <MudText Style="flex:1;">@t.CategoryName</MudText>
+                @if (t.Notes is not null)
+                {
+                    <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary); flex:2;">@t.Notes</MudText>
+                }
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@t.Date.ToString("MMM d")</MudChip>
+                <CurrencyBadge Currency="@t.Currency" />
+                <MudText Style="@($"font-weight:600; min-width:90px; text-align:right; color:{(t.Type == "Income" ? "#4CAF50" : "#F44336")};")">
+                    @(t.Type == "Income" ? "+" : "-")@t.Amount.ToString("N2")
+                </MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
+                               Style="color:var(--mud-palette-text-secondary);"
+                               OnClick="@(() => DeleteTx(t))" />
+            </div>
+        }
+    </MudPaper>
+
+    <MudDivider Class="my-4" />
+    <div class="d-flex gap-4 flex-wrap">
+        @foreach (var c in new[] { "EUR", "PLN", "UAH" })
+        {
+            var income = Transactions.Where(t => t.Type == "Income" && t.Currency == c).Sum(t => t.Amount);
+            var outcome = Transactions.Where(t => t.Type == "Outcome" && t.Currency == c).Sum(t => t.Amount);
+            if (income > 0 || outcome > 0)
+            {
+                <MudPaper Class="pa-3" Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:8px; min-width:140px;">
+                    <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary);">@c</MudText>
+                    <div class="d-flex gap-3 mt-1">
+                        <MudText Typo="Typo.body2" Style="color:#4CAF50;">+@income.ToString("N0")</MudText>
+                        <MudText Typo="Typo.body2" Style="color:#F44336;">-@outcome.ToString("N0")</MudText>
+                    </div>
+                    <MudText Typo="Typo.body2" Style="font-weight:600;">= @((income - outcome).ToString("N0"))</MudText>
+                </MudPaper>
+            }
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public int MonthId { get; set; }
+    [Parameter] public List<TransactionDto> Transactions { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private List<CategoryDto>? _categories;
+    private string _filterCurrency = "All";
+    private string _filterType = "All";
+
+    private List<TransactionDto> FilteredTransactions => Transactions
+        .Where(t => _filterCurrency == "All" || t.Currency == _filterCurrency)
+        .Where(t => _filterType == "All" || t.Type == _filterType)
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+        => _categories = await Api.GetCategoriesAsync();
+
+    private async Task OpenAddTransaction()
+    {
+        var parameters = new DialogParameters<AddTransactionDialog>
+        {
+            { x => x.Categories, _categories ?? [] }
+        };
+        var dialog = await DialogService.ShowAsync<AddTransactionDialog>("Add Transaction", parameters);
+        var result = await dialog.Result;
+        if (!result!.Canceled)
+        {
+            var req = (CreateTransactionRequest)result.Data!;
+            await Api.CreateTransactionAsync(MonthId, req);
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private async Task DeleteTx(TransactionDto t)
+    {
+        await Api.DeleteTransactionAsync(MonthId, t.Id);
+        await OnChanged.InvokeAsync();
+    }
+}

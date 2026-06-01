@@ -1,0 +1,55 @@
+@inherits LayoutComponentBase
+@inject AuthService Auth
+@inject NavigationManager Nav
+@implements IDisposable
+
+<MudLayout>
+    <MudAppBar Elevation="0" Dense="true" Style="border-bottom: 1px solid var(--mud-palette-lines-default);">
+        <MudLink Href="/" Underline="Underline.None">
+            <MudText Typo="Typo.h6" Style="font-weight:700; letter-spacing:-0.5px; color:var(--mud-palette-text-primary);">
+                <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Class="mr-1" Style="vertical-align:middle;" />
+                Planner
+            </MudText>
+        </MudLink>
+        <MudSpacer />
+        @if (Auth.IsAuthenticated)
+        {
+            <MudText Typo="Typo.body2" Class="mr-3" Style="color:var(--mud-palette-text-secondary);">@Auth.CurrentUser?.Name</MudText>
+            @if (Auth.CurrentUser?.AvatarUrl is not null)
+            {
+                <MudAvatar Size="Size.Small" Class="mr-2">
+                    <MudImage Src="@Auth.CurrentUser.AvatarUrl" />
+                </MudAvatar>
+            }
+            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="LogoutAsync">Sign out</MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Href="/auth/login">
+                Sign in with Google
+            </MudButton>
+        }
+    </MudAppBar>
+
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="pt-6 pb-10">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.InitializeAsync();
+        Auth.OnChange += StateHasChanged;
+    }
+
+    private async Task LogoutAsync()
+    {
+        await Auth.LogoutAsync();
+        Nav.NavigateTo("/", true);
+    }
+
+    public void Dispose() => Auth.OnChange -= StateHasChanged;
+}

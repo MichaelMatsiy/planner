@@ -1,0 +1,56 @@
+## Visual Studio / IDE
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+## Build outputs
+**/bin/
+**/obj/
+
+## NuGet
+*.nupkg
+*.snupkg
+**/packages/
+!**/packages/build/
+nuget.config.user
+
+## .NET user secrets & local config
+**/appsettings.Development.json
+**/secrets.json
+
+## Publish output
+**/publish/
+**/PublishProfiles/
+
+## Blazor WASM
+wwwroot/_framework/
+
+## EF Core migrations snapshot (keep migrations, ignore runtime snapshot if generated)
+# Uncomment if you want to exclude:
+# **/Migrations/
+
+## SQLite databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+## Logs
+*.log
+logs/
+
+## OS artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+
+## Plan directory (local planning notes)
+Plan/
+
+## Rider / JetBrains
+.idea/
+*.sln.iml

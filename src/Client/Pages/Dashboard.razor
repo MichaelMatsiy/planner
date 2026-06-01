@@ -1,0 +1,124 @@
+@page "/"
+@inject ApiService Api
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject IDialogService DialogService
+
+<PageTitle>Planner — Dashboard</PageTitle>
+
+@if (!Auth.IsAuthenticated)
+{
+    <MudPaper Class="pa-12 d-flex flex-column align-center" Elevation="0" Style="background:transparent;">
+        <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Style="font-size:4rem; color:var(--mud-palette-primary);" Class="mb-4" />
+        <MudText Typo="Typo.h4" Class="mb-2" Style="font-weight:700;">Your plans, all in one place</MudText>
+        <MudText Typo="Typo.body1" Class="mb-6" Style="color:var(--mud-palette-text-secondary);">
+            Track budgets, payments, tasks and important dates — across EUR, PLN and UAH.
+        </MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" Href="/auth/login" StartIcon="@Icons.Custom.Brands.Google">
+            Sign in with Google
+        </MudButton>
+    </MudPaper>
+}
+else
+{
+    <div class="d-flex align-center mb-6">
+        <MudText Typo="Typo.h5" Style="font-weight:700;">Monthly Records</MudText>
+        <MudSpacer />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenNewMonthDialog">
+            New Month
+        </MudButton>
+    </div>
+
+    @if (_loading)
+    {
+        <div class="d-flex justify-center pa-8">
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+        </div>
+    }
+    else if (_months is null || _months.Count == 0)
+    {
+        <MudPaper Class="pa-8 d-flex flex-column align-center" Elevation="0" Style="border:1px dashed var(--mud-palette-lines-default); border-radius:12px;">
+            <MudIcon Icon="@Icons.Material.Outlined.CalendarToday" Style="font-size:3rem; color:var(--mud-palette-text-secondary);" Class="mb-3" />
+            <MudText Typo="Typo.body1" Style="color:var(--mud-palette-text-secondary);">No months yet. Create your first one!</MudText>
+        </MudPaper>
+    }
+    else
+    {
+        <MudGrid Spacing="3">
+            @foreach (var m in _months)
+            {
+                <MudItem xs="12" sm="6" md="4">
+                    <MudPaper Class="pa-5 month-card" Elevation="0"
+                              Style="cursor:pointer; border:1px solid var(--mud-palette-lines-default); border-radius:12px; transition:border-color .15s, box-shadow .15s;"
+                              @onclick="() => NavigateToMonth(m.Id)">
+                        <div class="d-flex align-center mb-3">
+                            <MudText Typo="Typo.h6" Style="font-weight:700; flex:1;">@m.MonthName</MudText>
+                            <div @onclick:stopPropagation="true">
+                                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small"
+                                               Style="color:var(--mud-palette-text-secondary);"
+                                               OnClick="@(() => DeleteMonth(m))" />
+                            </div>
+                        </div>
+                        <MudDivider Class="mb-3" />
+                        <div class="d-flex justify-space-between">
+                            <div>
+                                <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary);">Transactions</MudText>
+                                <MudText Typo="Typo.body1" Style="font-weight:600;">@m.TransactionCount</MudText>
+                            </div>
+                            <div class="text-right">
+                                <MudText Typo="Typo.caption" Style="color:#4CAF50;">Income (EUR)</MudText>
+                                <MudText Typo="Typo.body1" Style="font-weight:600; color:#4CAF50;">@m.TotalIncomeEur.ToString("N2")</MudText>
+                            </div>
+                            <div class="text-right">
+                                <MudText Typo="Typo.caption" Style="color:#F44336;">Spent (EUR)</MudText>
+                                <MudText Typo="Typo.body1" Style="font-weight:600; color:#F44336;">@m.TotalOutcomeEur.ToString("N2")</MudText>
+                            </div>
+                        </div>
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+    }
+}
+
+@code {
+    private List<MonthDto>? _months;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Auth.OnChange += async () => { await LoadMonths(); StateHasChanged(); };
+        if (Auth.IsAuthenticated)
+            await LoadMonths();
+        _loading = false;
+    }
+
+    private void NavigateToMonth(int id) => Nav.NavigateTo($"/months/{id}");
+
+    private async Task LoadMonths() => _months = await Api.GetMonthsAsync();
+
+    private async Task OpenNewMonthDialog()
+    {
+        var dialog = await DialogService.ShowAsync<NewMonthDialog>("New Month Record");
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            var req = (CreateMonthRequest)result.Data!;
+            var created = await Api.CreateMonthAsync(req);
+            if (created is not null)
+                Nav.NavigateTo($"/months/{created.Id}");
+        }
+    }
+
+    private async Task DeleteMonth(MonthDto m)
+    {
+        var confirmed = await DialogService.ShowMessageBox(
+            "Delete month", $"Delete {m.MonthName}? This cannot be undone.",
+            yesText: "Delete", cancelText: "Cancel");
+        if (confirmed == true)
+        {
+            await Api.DeleteMonthAsync(m.Id);
+            await LoadMonths();
+        }
+    }
+}

@@ -1,0 +1,50 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    background-color: #0A0A0F;
+    color: #E8E8F0;
+    margin: 0;
+}
+
+.payment-row-divider {
+    border-bottom: 1px solid var(--mud-palette-lines-default, #2A2A3E);
+}
+
+.month-card:hover {
+    border-color: #7C4DFF !important;
+    box-shadow: 0 0 0 1px #7C4DFF !important;
+}
+
+#blazor-error-ui {
+    background: #1a0a0a;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.4);
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+    color: #F44336;
+    font-family: 'Inter', sans-serif;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 0.75rem;
+    top: 0.5rem;
+}
+
+.blazor-error-boundary {
+    padding: 1rem 1rem 1rem 3.7rem;
+    color: #F44336;
+    background: #1a0a0a;
+}
+
+.blazor-error-boundary::after {
+    content: "An error has occurred.";
+}

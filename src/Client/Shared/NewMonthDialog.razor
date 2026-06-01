@@ -1,0 +1,35 @@
+@inject IDialogService DialogService
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudSelect T="int" Label="Year" @bind-Value="_req.Year" Variant="Variant.Outlined">
+                @for (int y = DateTime.Now.Year - 1; y <= DateTime.Now.Year + 2; y++)
+                {
+                    var yr = y;
+                    <MudSelectItem Value="@yr">@yr</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="int" Label="Month" @bind-Value="_req.Month" Variant="Variant.Outlined">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    var mo = m;
+                    <MudSelectItem Value="@mo">@(new DateTime(2000, mo, 1).ToString("MMMM"))</MudSelectItem>
+                }
+            </MudSelect>
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Submit">Create</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
+
+    private CreateMonthRequest _req = new() { Year = DateTime.Now.Year, Month = DateTime.Now.Month };
+
+    private void Submit() => MudDialog.Close(DialogResult.Ok(_req));
+    private void Cancel() => MudDialog.Cancel();
+}

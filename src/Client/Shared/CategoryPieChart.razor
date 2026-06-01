@@ -1,0 +1,56 @@
+@using ApexCharts
+@if (!_items.Any())
+{
+    <div class="d-flex align-center justify-center" style="height:220px;">
+        <MudText Style="color:var(--mud-palette-text-secondary);">No outcome transactions</MudText>
+    </div>
+}
+else
+{
+    <ApexChart TItem="PieItem" Options="_options" Height="220">
+        <ApexPointSeries TItem="PieItem"
+                         Items="_items"
+                         SeriesType="SeriesType.Donut"
+                         XValue="@(x => x.Label)"
+                         YValue="@(x => x.Value)" />
+    </ApexChart>
+}
+
+@code {
+    [Parameter] public List<TransactionDto> Transactions { get; set; } = new();
+
+    private List<PieItem> _items = new();
+    private ApexChartOptions<PieItem> _options = new();
+
+    protected override void OnParametersSet()
+    {
+        _items = Transactions
+            .Where(t => t.Type == "Outcome")
+            .GroupBy(t => t.CategoryName)
+            .Select(g => new PieItem(g.Key, g.Sum(t => t.Amount)))
+            .OrderByDescending(x => x.Value)
+            .ToList();
+
+        _options = new ApexChartOptions<PieItem>
+        {
+            Theme = new Theme { Mode = Mode.Dark },
+            Chart = new Chart { Background = "transparent", Toolbar = new Toolbar { Show = false } },
+            Legend = new Legend { Position = LegendPosition.Bottom, FontSize = "11px" },
+            Stroke = new Stroke { Width = 2 },
+            PlotOptions = new PlotOptions
+            {
+                Pie = new PlotOptionsPie
+                {
+                    Donut = new PlotOptionsDonut { Size = "65%" }
+                }
+            }
+        };
+    }
+
+    public class PieItem
+    {
+        public string Label { get; set; }
+        public decimal Value { get; set; }
+        public PieItem(string label, decimal value) { Label = label; Value = value; }
+    }
+}
