@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Planner.Server.Data;
 using Planner.Server.Models;
+using Planner.Server.Services;
 using Planner.Shared.DTOs;
 
 namespace Planner.Server.Endpoints;
@@ -11,28 +12,39 @@ public static class MonthEndpoints
     {
         var group = app.MapGroup("/api/months").RequireAuthorization();
 
-        group.MapGet("/", async (HttpContext ctx, AppDbContext db) =>
+        group.MapGet("/", async (HttpContext ctx, AppDbContext db, ExchangeRateService fx) =>
         {
             var userId = GetUserId(ctx, db);
             if (userId is null) return Results.Unauthorized();
 
-            var months = await db.MonthRecords
+            var rates = await fx.GetRatesAsync();
+
+            var raw = await db.MonthRecords
                 .Where(m => m.UserId == userId)
                 .OrderByDescending(m => m.Year).ThenByDescending(m => m.Month)
-                .Select(m => new MonthDto
+                .Select(m => new
                 {
-                    Id = m.Id,
-                    Year = m.Year,
-                    Month = m.Month,
+                    m.Id, m.Year, m.Month,
                     TransactionCount = m.Transactions.Count,
-                    TotalIncomeEur = m.Transactions
-                        .Where(t => t.Type == TransactionType.Income && t.Currency == "EUR")
-                        .Sum(t => t.Amount),
-                    TotalOutcomeEur = m.Transactions
-                        .Where(t => t.Type == TransactionType.Outcome && t.Currency == "EUR")
-                        .Sum(t => t.Amount),
+                    IncomeEur  = m.Transactions.Where(t => t.Type == TransactionType.Income  && t.Currency == "EUR").Sum(t => (decimal?)t.Amount) ?? 0m,
+                    OutcomeEur = m.Transactions.Where(t => t.Type == TransactionType.Outcome && t.Currency == "EUR").Sum(t => (decimal?)t.Amount) ?? 0m,
+                    IncomePln  = m.Transactions.Where(t => t.Type == TransactionType.Income  && t.Currency == "PLN").Sum(t => (decimal?)t.Amount) ?? 0m,
+                    OutcomePln = m.Transactions.Where(t => t.Type == TransactionType.Outcome && t.Currency == "PLN").Sum(t => (decimal?)t.Amount) ?? 0m,
+                    IncomeUah  = m.Transactions.Where(t => t.Type == TransactionType.Income  && t.Currency == "UAH").Sum(t => (decimal?)t.Amount) ?? 0m,
+                    OutcomeUah = m.Transactions.Where(t => t.Type == TransactionType.Outcome && t.Currency == "UAH").Sum(t => (decimal?)t.Amount) ?? 0m,
                 })
                 .ToListAsync();
+
+            decimal plnRate = rates.PLN > 0 ? rates.PLN : 4.25m;
+            decimal uahRate = rates.UAH > 0 ? rates.UAH : 44m;
+
+            var months = raw.Select(m => new MonthDto
+            {
+                Id = m.Id, Year = m.Year, Month = m.Month,
+                TransactionCount = m.TransactionCount,
+                TotalIncomeEur  = m.IncomeEur  + m.IncomePln  / plnRate + m.IncomeUah  / uahRate,
+                TotalOutcomeEur = m.OutcomeEur + m.OutcomePln / plnRate + m.OutcomeUah / uahRate,
+            }).ToList();
 
             return Results.Ok(months);
         });

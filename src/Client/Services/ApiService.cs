@@ -9,8 +9,11 @@ public class ApiService(HttpClient http)
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
     // Months
-    public Task<List<MonthDto>?> GetMonthsAsync() =>
-        http.GetFromJsonAsync<List<MonthDto>>("/api/months", JsonOpts);
+    public async Task<List<MonthDto>?> GetMonthsAsync()
+    {
+        try { return await http.GetFromJsonAsync<List<MonthDto>>("/api/months", JsonOpts); }
+        catch { return null; }
+    }
 
     public async Task<MonthDetailDto?> GetMonthAsync(int id)
     {
