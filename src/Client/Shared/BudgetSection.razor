@@ -50,47 +50,66 @@ else
     </div>
 
     <MudPaper Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:8px; overflow:hidden;">
-        @foreach (var (t, i) in FilteredTransactions.Select((t, i) => (t, i)))
+        @foreach (var (date, dayRows) in TransactionsByDay)
         {
-            <div class="d-flex align-center px-4 py-3 @(i < FilteredTransactions.Count - 1 ? "payment-row-divider" : "")"
-                 Style="gap:12px;">
-                <div style="width:8px; height:8px; border-radius:50%; background:@t.CategoryColor; flex-shrink:0;"></div>
-                <MudText Style="flex:1;">@t.CategoryName</MudText>
-                @if (t.Notes is not null)
-                {
-                    <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary); flex:2;">@t.Notes</MudText>
-                }
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@t.Date.ToString("MMM d")</MudChip>
-                <CurrencyBadge Currency="@t.Currency" />
-                <MudText Style="@($"font-weight:600; min-width:90px; text-align:right; color:{(t.Type == "Income" ? "#4CAF50" : "#F44336")};")">
-                    @(t.Type == "Income" ? "+" : "-")@t.Amount.ToString("N2")
-                </MudText>
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
-                               Style="color:var(--mud-palette-text-secondary);"
-                               OnClick="@(() => DeleteTx(t))" />
+            <div class="px-4 py-2" style="background:var(--mud-palette-background-grey); border-bottom:1px solid var(--mud-palette-lines-default);">
+                <MudText Typo="Typo.caption" Style="font-weight:600; color:var(--mud-palette-text-secondary);">@FormatDayHeader(date)</MudText>
             </div>
+            @foreach (var (t, i) in dayRows.Select((t, i) => (t, i)))
+            {
+                <div class="d-flex align-center px-4 py-3 @(i < dayRows.Count - 1 ? "payment-row-divider" : "")"
+                     Style="gap:12px;">
+                    <div style="width:8px; height:8px; border-radius:50%; background:@t.CategoryColor; flex-shrink:0;"></div>
+                    <MudText Style="flex:1;">@t.CategoryName</MudText>
+                    @if (t.Notes is not null)
+                    {
+                        <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary); flex:2;">@t.Notes</MudText>
+                    }
+                    <CurrencyBadge Currency="@t.Currency" />
+                    <MudText Style="@("font-weight:600; min-width:90px; text-align:right; color:" + (t.Type == "Income" ? "#4CAF50" : "#F44336") + ";")">
+                        @(t.Type == "Income" ? "+" : "-")@t.Amount.ToString("N2")
+                    </MudText>
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
+                                   Style="color:var(--mud-palette-text-secondary);"
+                                   OnClick="@(() => OpenEditTransaction(t))" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
+                                   Style="color:var(--mud-palette-text-secondary);"
+                                   OnClick="@(() => DeleteTx(t))" />
+                </div>
+            }
         }
     </MudPaper>
 
     <MudDivider Class="my-4" />
-    <div class="d-flex gap-4 flex-wrap">
+
+    <MudGrid Spacing="3" Class="mb-3">
         @foreach (var c in new[] { "EUR", "PLN", "UAH" })
         {
-            var income = Transactions.Where(t => t.Type == "Income" && t.Currency == c).Sum(t => t.Amount);
-            var outcome = Transactions.Where(t => t.Type == "Outcome" && t.Currency == c).Sum(t => t.Amount);
-            if (income > 0 || outcome > 0)
+            var spent = Transactions.Where(t => t.Type == "Outcome" && t.Currency == c).Sum(t => t.Amount);
+            if (spent > 0)
             {
-                <MudPaper Class="pa-3" Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:8px; min-width:140px;">
-                    <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary);">@c</MudText>
-                    <div class="d-flex gap-3 mt-1">
-                        <MudText Typo="Typo.body2" Style="color:#4CAF50;">+@income.ToString("N0")</MudText>
-                        <MudText Typo="Typo.body2" Style="color:#F44336;">-@outcome.ToString("N0")</MudText>
-                    </div>
-                    <MudText Typo="Typo.body2" Style="font-weight:600;">= @((income - outcome).ToString("N0"))</MudText>
-                </MudPaper>
+                <MudItem xs="12" sm="4">
+                    <MudPaper Class="pa-3" Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:8px;">
+                        <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary);">Spent in @c</MudText>
+                        <MudText Typo="Typo.h6" Style="color:#F44336; font-weight:700; margin-top:4px;">@spent.ToString("N2")</MudText>
+                    </MudPaper>
+                </MudItem>
             }
         }
-    </div>
+    </MudGrid>
+
+    <MudPaper Class="pa-4" Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:8px;">
+        <MudText Typo="Typo.subtitle2" Class="mb-3" Style="color:var(--mud-palette-text-secondary);">Difference</MudText>
+        <div class="d-flex align-center gap-3">
+            <MudText Typo="Typo.body2" Style="color:#4CAF50;">+@TotalIncomeEur.ToString("N2") EUR</MudText>
+            <MudText Typo="Typo.body2" Style="color:var(--mud-palette-text-secondary);">−</MudText>
+            <MudText Typo="Typo.body2" Style="color:#F44336;">@TotalOutcomeEur.ToString("N2") EUR</MudText>
+            <MudSpacer />
+            <MudText Style="@("font-weight:700; font-size:1.1rem; color:" + (DiffEur >= 0 ? "#4CAF50" : "#F44336") + ";")">
+                @(DiffEur >= 0 ? "+" : "")@DiffEur.ToString("N2") EUR
+            </MudText>
+        </div>
+    </MudPaper>
 }
 
 @code {
@@ -99,16 +118,49 @@ else
     [Parameter] public EventCallback OnChanged { get; set; }
 
     private List<CategoryDto>? _categories;
+    private ExchangeRateDto? _rates;
     private string _filterCurrency = "All";
     private string _filterType = "All";
+
+    private decimal PlnRate => _rates is { PLN: > 0 } ? _rates.PLN : 4.25m;
+    private decimal UahRate => _rates is { UAH: > 0 } ? _rates.UAH : 44m;
+
+    private decimal ToEur(TransactionDto t) => t.Currency switch
+    {
+        "PLN" => t.Amount / PlnRate,
+        "UAH" => t.Amount / UahRate,
+        _ => t.Amount
+    };
+
+    private decimal TotalIncomeEur => Transactions.Where(t => t.Type == "Income").Sum(ToEur);
+    private decimal TotalOutcomeEur => Transactions.Where(t => t.Type == "Outcome").Sum(ToEur);
+    private decimal DiffEur => TotalIncomeEur - TotalOutcomeEur;
 
     private List<TransactionDto> FilteredTransactions => Transactions
         .Where(t => _filterCurrency == "All" || t.Currency == _filterCurrency)
         .Where(t => _filterType == "All" || t.Type == _filterType)
         .ToList();
 
+    private List<(DateOnly Date, List<TransactionDto> Rows)> TransactionsByDay =>
+        FilteredTransactions
+            .GroupBy(t => t.Date)
+            .OrderByDescending(g => g.Key)
+            .Select(g => (g.Key, g.OrderBy(t => t.Id).ToList()))
+            .ToList();
+
+    private string FormatDayHeader(DateOnly date)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (date == today) return "Today";
+        if (date == today.AddDays(-1)) return "Yesterday";
+        return date.ToString("dddd, MMMM d");
+    }
+
     protected override async Task OnInitializedAsync()
-        => _categories = await Api.GetCategoriesAsync();
+    {
+        _categories = await Api.GetCategoriesAsync();
+        _rates = await Api.GetExchangeRatesAsync();
+    }
 
     private async Task OpenAddTransaction()
     {
@@ -122,6 +174,23 @@ else
         {
             var req = (CreateTransactionRequest)result.Data!;
             await Api.CreateTransactionAsync(MonthId, req);
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private async Task OpenEditTransaction(TransactionDto t)
+    {
+        var parameters = new DialogParameters<EditTransactionDialog>
+        {
+            { x => x.Transaction, t },
+            { x => x.Categories, _categories ?? [] }
+        };
+        var dialog = await DialogService.ShowAsync<EditTransactionDialog>("Edit Transaction", parameters);
+        var result = await dialog.Result;
+        if (!result!.Canceled)
+        {
+            var req = (UpdateTransactionRequest)result.Data!;
+            await Api.UpdateTransactionAsync(MonthId, t.Id, req);
             await OnChanged.InvokeAsync();
         }
     }

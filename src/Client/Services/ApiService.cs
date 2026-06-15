@@ -97,6 +97,12 @@ public class ApiService(HttpClient http)
         return res.IsSuccessStatusCode ? await res.Content.ReadFromJsonAsync<TransactionDto>(JsonOpts) : null;
     }
 
+    public async Task<TransactionDto?> UpdateTransactionAsync(int monthId, int id, UpdateTransactionRequest req)
+    {
+        var res = await http.PatchAsJsonAsync($"/api/months/{monthId}/transactions/{id}", req);
+        return res.IsSuccessStatusCode ? await res.Content.ReadFromJsonAsync<TransactionDto>(JsonOpts) : null;
+    }
+
     public Task DeleteTransactionAsync(int monthId, int id) =>
         http.DeleteAsync($"/api/months/{monthId}/transactions/{id}");
 

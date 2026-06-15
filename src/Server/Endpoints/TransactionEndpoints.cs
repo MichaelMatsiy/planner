@@ -53,12 +53,14 @@ public static class TransactionEndpoints
 
             if (req.Amount is not null) tx.Amount = req.Amount.Value;
             if (req.Currency is not null) tx.Currency = req.Currency;
+            if (req.Type is not null) tx.Type = Enum.Parse<TransactionType>(req.Type);
             if (req.CategoryId is not null)
             {
                 tx.CategoryId = req.CategoryId.Value;
                 await db.Entry(tx).Reference(t => t.Category).LoadAsync();
             }
-            if (req.Notes is not null) tx.Notes = req.Notes;
+            if (req.Date is not null) tx.Date = req.Date.Value;
+            tx.Notes = req.Notes;
 
             await db.SaveChangesAsync();
             return Results.Ok(MapDto(tx));

@@ -1,0 +1,181 @@
+@* Summary tab — stat chips + per-category spend cards + weekly spend chart *@
+@using ApexCharts
+@using Color = MudBlazor.Color
+@using Size = MudBlazor.Size
+
+<MudGrid Spacing="3" Class="mb-6">
+    <MudItem xs="12" sm="4">
+        <MudPaper Class="pa-4" Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:12px;">
+            <div class="d-flex align-center gap-3">
+                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Style="color:#4CAF50; font-size:2rem;" />
+                <div>
+                    <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary);">Completed Tasks</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight:700;">@CompletedTasks / @Tasks.Count</MudText>
+                </div>
+            </div>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudPaper Class="pa-4" Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:12px;">
+            <div class="d-flex align-center gap-3">
+                <MudIcon Icon="@Icons.Material.Filled.Payment" Style="color:var(--mud-palette-primary); font-size:2rem;" />
+                <div>
+                    <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary);">Payments Made</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight:700;">@PaidPayments / @Payments.Count</MudText>
+                </div>
+            </div>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudPaper Class="pa-4" Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:12px;">
+            <div class="d-flex align-center gap-3">
+                <MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Style="color:var(--mud-palette-warning); font-size:2rem;" />
+                <div>
+                    <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary);">Transactions</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight:700;">@Transactions.Count</MudText>
+                </div>
+            </div>
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@if (CategorySpend.Count > 0)
+{
+    <MudText Typo="Typo.subtitle2" Class="mb-3" Style="color:var(--mud-palette-text-secondary);">Spending by Category</MudText>
+    <MudGrid Spacing="3" Class="mb-4">
+        @foreach (var cat in CategorySpend)
+        {
+            var isSelected = _selectedCategory == cat.Name;
+            <MudItem xs="12" sm="6" md="4">
+                <MudPaper Class="pa-4" Elevation="0"
+                          Style="@("cursor:pointer; border:1px solid " + (isSelected ? cat.Color : "var(--mud-palette-lines-default)") + "; border-radius:12px; transition:border-color .15s;")"
+                          @onclick="() => ToggleCategory(cat.Name)">
+                    <div class="d-flex align-center gap-2 mb-1">
+                        <div style="width:10px; height:10px; border-radius:50%; background:@cat.Color; flex-shrink:0;"></div>
+                        <MudText Typo="Typo.body2" Style="font-weight:600; flex:1;">@cat.Name</MudText>
+                        <MudIcon Icon="@(isSelected ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
+                                 Style="color:var(--mud-palette-text-secondary); font-size:1.1rem;" />
+                    </div>
+                    <MudText Typo="Typo.h6" Style="font-weight:700; color:#F44336;">@cat.TotalEur.ToString("N2") EUR</MudText>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+
+    @if (_selectedCategory is not null)
+    {
+        var catColor = CategorySpend.FirstOrDefault(c => c.Name == _selectedCategory)?.Color ?? "#607D8B";
+        var catTx = Transactions
+            .Where(t => t.Type == "Outcome" && t.CategoryName == _selectedCategory)
+            .OrderByDescending(t => t.Date)
+            .ToList();
+
+        <MudPaper Class="pa-4 mb-6" Elevation="0" Style="@("border:1px solid " + catColor + "; border-radius:12px;")">
+            <div class="d-flex align-center mb-3">
+                <div style="width:10px; height:10px; border-radius:50%; background:@catColor; flex-shrink:0; margin-right:8px;"></div>
+                <MudText Typo="Typo.subtitle2" Style="font-weight:600; flex:1;">@_selectedCategory</MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small"
+                               Style="color:var(--mud-palette-text-secondary);"
+                               OnClick="() => _selectedCategory = null" />
+            </div>
+            @foreach (var t in catTx)
+            {
+                <div class="d-flex align-center py-2" style="border-top:1px solid var(--mud-palette-lines-default); gap:12px;">
+                    <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary); min-width:80px;">@t.Date.ToString("MMM d")</MudText>
+                    @if (t.Notes is not null)
+                    {
+                        <MudText Typo="Typo.body2" Style="flex:1;">@t.Notes</MudText>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Style="flex:1; color:var(--mud-palette-text-secondary);">—</MudText>
+                    }
+                    <CurrencyBadge Currency="@t.Currency" />
+                    <MudText Style="font-weight:600; color:#F44336; min-width:80px; text-align:right;">-@t.Amount.ToString("N2")</MudText>
+                </div>
+            }
+        </MudPaper>
+    }
+}
+else
+{
+    <MudPaper Class="pa-6 d-flex flex-column align-center mb-6" Elevation="0" Style="border:1px dashed var(--mud-palette-lines-default); border-radius:12px;">
+        <MudIcon Icon="@Icons.Material.Outlined.BarChart" Style="font-size:3rem; color:var(--mud-palette-text-secondary);" Class="mb-2" />
+        <MudText Style="color:var(--mud-palette-text-secondary);">No spending recorded yet.</MudText>
+    </MudPaper>
+}
+
+@if (WeeklySpend.Any(w => w.TotalEur > 0))
+{
+    <MudPaper Class="pa-4" Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:12px; max-width:480px;">
+        <MudText Typo="Typo.subtitle2" Class="mb-2" Style="color:var(--mud-palette-text-secondary);">Weekly spending (≈ EUR, excl. Rent &amp; Utilities)</MudText>
+        <ApexChart TItem="WeekPoint" Options="_weeklyChartOptions" Height="220">
+            <ApexPointSeries TItem="WeekPoint"
+                             Items="WeeklySpend"
+                             Name="Spent"
+                             SeriesType="SeriesType.Line"
+                             XValue="@(x => x.Label)"
+                             YValue="@(x => x.TotalEur)"
+                             Color="#F44336" />
+        </ApexChart>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public List<MonthTaskDto> Tasks { get; set; } = [];
+    [Parameter] public List<PlannedPaymentDto> Payments { get; set; } = [];
+    [Parameter] public List<TransactionDto> Transactions { get; set; } = [];
+    [Parameter] public ExchangeRateDto? Rates { get; set; }
+
+    private string? _selectedCategory;
+
+    private void ToggleCategory(string name) =>
+        _selectedCategory = _selectedCategory == name ? null : name;
+
+    private static readonly HashSet<string> ExcludedCategories =
+        new(StringComparer.OrdinalIgnoreCase) { "Rent", "Utilities" };
+
+    private int CompletedTasks => Tasks.Count(t => t.IsCompleted);
+    private int PaidPayments => Payments.Count(p => p.IsPaid);
+
+    private decimal PlnRate => Rates is { PLN: > 0 } ? Rates.PLN : 4.25m;
+    private decimal UahRate => Rates is { UAH: > 0 } ? Rates.UAH : 44m;
+
+    private decimal ToEur(TransactionDto t) => t.Currency switch
+    {
+        "PLN" => t.Amount / PlnRate,
+        "UAH" => t.Amount / UahRate,
+        _ => t.Amount
+    };
+
+    private record CategoryTotal(string Name, string Color, decimal TotalEur);
+    private record WeekPoint(string Label, decimal TotalEur);
+
+    private List<CategoryTotal> CategorySpend => Transactions
+        .Where(t => t.Type == "Outcome")
+        .GroupBy(t => new { t.CategoryName, t.CategoryColor })
+        .Select(g => new CategoryTotal(g.Key.CategoryName, g.Key.CategoryColor, g.Sum(ToEur)))
+        .OrderByDescending(c => c.TotalEur)
+        .ToList();
+
+    private static int WeekOfMonth(DateOnly d) => (d.Day - 1) / 7 + 1;
+
+    private List<WeekPoint> WeeklySpend => Transactions
+        .Where(t => t.Type == "Outcome" && !ExcludedCategories.Contains(t.CategoryName))
+        .GroupBy(t => WeekOfMonth(t.Date))
+        .OrderBy(g => g.Key)
+        .Select(g => new WeekPoint($"Week {g.Key}", g.Sum(ToEur)))
+        .ToList();
+
+    private readonly ApexChartOptions<WeekPoint> _weeklyChartOptions = new()
+    {
+        Theme = new Theme { Mode = Mode.Dark },
+        Chart = new Chart { Background = "transparent", Toolbar = new Toolbar { Show = false } },
+        Stroke = new Stroke { Curve = Curve.Straight, Width = [2] },
+        Markers = new Markers { Size = [8], StrokeWidth = 0 },
+        Yaxis = [new YAxis { Labels = new YAxisLabels { Formatter = "function(v){ return v.toFixed(2) + ' €'; }" } }],
+        Tooltip = new Tooltip { Y = new TooltipY { Formatter = "function(v){ return v.toFixed(2) + ' EUR'; }" } },
+        DataLabels = new DataLabels { Enabled = false },
+        Legend = new Legend { Show = false }
+    };
+}

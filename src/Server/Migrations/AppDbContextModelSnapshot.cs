@@ -159,6 +159,30 @@ namespace Planner.Server.Migrations
                         },
                         new
                         {
+                            Id = 14,
+                            Color = "#009688",
+                            IsDefault = true,
+                            Name = "Travelling",
+                            Type = "Outcome"
+                        },
+                        new
+                        {
+                            Id = 15,
+                            Color = "#F06292",
+                            IsDefault = true,
+                            Name = "Cloth",
+                            Type = "Outcome"
+                        },
+                        new
+                        {
+                            Id = 16,
+                            Color = "#FF9800",
+                            IsDefault = true,
+                            Name = "Gifts",
+                            Type = "Outcome"
+                        },
+                        new
+                        {
                             Id = 11,
                             Color = "#4CAF50",
                             IsDefault = true,

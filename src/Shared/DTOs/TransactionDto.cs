@@ -38,6 +38,8 @@ public class UpdateTransactionRequest
 {
     public decimal? Amount { get; set; }
     public string? Currency { get; set; }
+    public string? Type { get; set; }
     public int? CategoryId { get; set; }
+    public DateOnly? Date { get; set; }
     public string? Notes { get; set; }
 }

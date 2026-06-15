@@ -24,11 +24,26 @@ else
     <div class="d-flex align-center mb-6">
         <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" OnClick="@(() => Nav.NavigateTo("/"))" />
         <MudText Typo="Typo.h5" Style="font-weight:700; margin-left:8px;">@_month.MonthName</MudText>
+        @if (_month.Transactions.Count > 0)
+        {
+            <MudSpacer />
+            <div class="d-flex align-center" style="gap:8px;">
+                <MudText Typo="Typo.body2" Style="color:#4CAF50;">+@TotalIncomeEur.ToString("N2") EUR</MudText>
+                <MudText Typo="Typo.body2" Style="color:var(--mud-palette-text-secondary);">−</MudText>
+                <MudText Typo="Typo.body2" Style="color:#F44336;">@TotalOutcomeEur.ToString("N2") EUR</MudText>
+                <MudChip T="string" Color="@(DiffEur >= 0 ? Color.Success : Color.Error)" Size="Size.Small" Style="font-weight:700;">
+                    @(DiffEur >= 0 ? "+" : "")@DiffEur.ToString("N2") EUR
+                </MudChip>
+            </div>
+        }
     </div>
 
     <ExchangeRateBanner />
 
     <MudTabs Elevation="0" Rounded="false" PanelClass="pt-5" ApplyEffectsToContainer="true" Class="mb-4">
+        <MudTabPanel Text="Summary" Icon="@Icons.Material.Filled.Summarize">
+            <MonthlySummary Tasks="_month.Tasks" Payments="_month.PlannedPayments" Transactions="_month.Transactions" Rates="_rates" />
+        </MudTabPanel>
         <MudTabPanel Text="Payments" Icon="@Icons.Material.Filled.Payment">
             <PlannedPaymentList MonthId="Id" Payments="_month.PlannedPayments" OnChanged="Reload" />
         </MudTabPanel>
@@ -48,7 +63,22 @@ else
     [Parameter] public int Id { get; set; }
 
     private MonthDetailDto? _month;
+    private ExchangeRateDto? _rates;
     private bool _loading = true;
+
+    private decimal PlnRate => _rates is { PLN: > 0 } ? _rates.PLN : 4.25m;
+    private decimal UahRate => _rates is { UAH: > 0 } ? _rates.UAH : 44m;
+
+    private decimal ToEur(TransactionDto t) => t.Currency switch
+    {
+        "PLN" => t.Amount / PlnRate,
+        "UAH" => t.Amount / UahRate,
+        _ => t.Amount
+    };
+
+    private decimal TotalIncomeEur => _month?.Transactions.Where(t => t.Type == "Income").Sum(ToEur) ?? 0;
+    private decimal TotalOutcomeEur => _month?.Transactions.Where(t => t.Type == "Outcome").Sum(ToEur) ?? 0;
+    private decimal DiffEur => TotalIncomeEur - TotalOutcomeEur;
 
     protected override async Task OnInitializedAsync()
     {
@@ -66,7 +96,9 @@ else
     {
         if (!Auth.IsAuthenticated) return;
         _loading = _month is null;
-        _month = await Api.GetMonthAsync(Id);
+        var monthTask = Api.GetMonthAsync(Id);
+        _rates ??= await Api.GetExchangeRatesAsync();
+        _month = await monthTask;
         _loading = false;
         StateHasChanged();
     }

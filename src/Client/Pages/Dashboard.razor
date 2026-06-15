@@ -1,4 +1,7 @@
 @page "/"
+@using ApexCharts
+@using Color = MudBlazor.Color
+@using Size = MudBlazor.Size
 @inject ApiService Api
 @inject AuthService Auth
 @inject NavigationManager Nav
@@ -44,6 +47,22 @@ else
     }
     else
     {
+        @if (_months.Any(m => m.TransactionCount > 0))
+        {
+            <MudPaper Class="pa-4 mb-6" Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:12px;">
+                <MudText Typo="Typo.subtitle2" Class="mb-2" Style="color:var(--mud-palette-text-secondary);">Balance over time (≈ EUR)</MudText>
+                <ApexChart TItem="BalancePoint" Options="_chartOptions" Height="220">
+                    <ApexPointSeries TItem="BalancePoint"
+                                     Items="_balancePoints"
+                                     Name="Balance"
+                                     SeriesType="SeriesType.Bar"
+                                     XValue="@(x => x.Label)"
+                                     YValue="@(x => x.Balance)"
+                                     Color="#4CAF50" />
+                </ApexChart>
+            </MudPaper>
+        }
+
         <MudGrid Spacing="3">
             @foreach (var m in _months)
             {
@@ -66,12 +85,11 @@ else
                                 <MudText Typo="Typo.body1" Style="font-weight:600;">@m.TransactionCount</MudText>
                             </div>
                             <div class="text-right">
-                                <MudText Typo="Typo.caption" Style="color:#4CAF50;">Income (≈ EUR)</MudText>
-                                <MudText Typo="Typo.body1" Style="font-weight:600; color:#4CAF50;">@m.TotalIncomeEur.ToString("N2")</MudText>
-                            </div>
-                            <div class="text-right">
-                                <MudText Typo="Typo.caption" Style="color:#F44336;">Spent (≈ EUR)</MudText>
-                                <MudText Typo="Typo.body1" Style="font-weight:600; color:#F44336;">@m.TotalOutcomeEur.ToString("N2")</MudText>
+                                @{ var diff = m.TotalIncomeEur - m.TotalOutcomeEur; }
+                                <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary);">Balance (≈ EUR)</MudText>
+                                <MudText Typo="Typo.body1" Style="@("font-weight:600; color:" + (diff >= 0 ? "#4CAF50" : "#F44336") + ";")">
+                                    @(diff >= 0 ? "+" : "")@diff.ToString("N2")
+                                </MudText>
                             </div>
                         </div>
                     </MudPaper>
@@ -85,6 +103,21 @@ else
     private List<MonthDto>? _months;
     private bool _loading = true;
 
+    private record BalancePoint(string Label, decimal Balance);
+
+    private List<BalancePoint> _balancePoints = [];
+
+    private ApexChartOptions<BalancePoint> _chartOptions = new()
+    {
+        Theme = new Theme { Mode = Mode.Dark },
+        Chart = new Chart { Background = "transparent", Toolbar = new Toolbar { Show = false } },
+        PlotOptions = new PlotOptions { Bar = new PlotOptionsBar { ColumnWidth = "25%", BorderRadius = 4 } },
+        Yaxis = [new YAxis { Labels = new YAxisLabels { Formatter = "function(v){ return v.toFixed(2) + ' €'; }" } }],
+        Tooltip = new Tooltip { Y = new TooltipY { Formatter = "function(v){ return v.toFixed(2) + ' EUR'; }" } },
+        DataLabels = new DataLabels { Enabled = false },
+        Legend = new Legend { Position = LegendPosition.Top }
+    };
+
     protected override async Task OnInitializedAsync()
     {
         Auth.OnChange += async () => { await LoadMonths(); StateHasChanged(); };
@@ -95,7 +128,14 @@ else
 
     private void NavigateToMonth(int id) => Nav.NavigateTo($"/months/{id}");
 
-    private async Task LoadMonths() => _months = await Api.GetMonthsAsync();
+    private async Task LoadMonths()
+    {
+        _months = await Api.GetMonthsAsync();
+        _balancePoints = (_months ?? [])
+            .OrderBy(m => m.Year).ThenBy(m => m.Month)
+            .Select(m => new BalancePoint(m.MonthName, m.TotalIncomeEur - m.TotalOutcomeEur))
+            .ToList();
+    }
 
     private async Task OpenNewMonthDialog()
     {
