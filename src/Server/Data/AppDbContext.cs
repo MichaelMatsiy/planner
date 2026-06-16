@@ -48,6 +48,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             new() { Id = 14, Name = "Travelling", Type = CategoryType.Outcome, Color = "#009688", IsDefault = true },
             new() { Id = 15, Name = "Cloth", Type = CategoryType.Outcome, Color = "#F06292", IsDefault = true },
             new() { Id = 16, Name = "Gifts", Type = CategoryType.Outcome, Color = "#FF9800", IsDefault = true },
+            new() { Id = 17, Name = "Smoking", Type = CategoryType.Outcome, Color = "#78909C", IsDefault = true },
             new() { Id = 11, Name = "Salary", Type = CategoryType.Income, Color = "#4CAF50", IsDefault = true },
             new() { Id = 12, Name = "Freelance", Type = CategoryType.Income, Color = "#8BC34A", IsDefault = true },
             new() { Id = 13, Name = "Other Income", Type = CategoryType.Income, Color = "#CDDC39", IsDefault = true },

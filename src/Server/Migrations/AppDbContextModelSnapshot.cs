@@ -15,7 +15,7 @@ namespace Planner.Server.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "9.0.0");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
 
             modelBuilder.Entity("Planner.Server.Models.AppUser", b =>
                 {
@@ -179,6 +179,14 @@ namespace Planner.Server.Migrations
                             Color = "#FF9800",
                             IsDefault = true,
                             Name = "Gifts",
+                            Type = "Outcome"
+                        },
+                        new
+                        {
+                            Id = 17,
+                            Color = "#78909C",
+                            IsDefault = true,
+                            Name = "Smoking",
                             Type = "Outcome"
                         },
                         new
