@@ -121,4 +121,11 @@ public class ApiService(HttpClient http)
     // Exchange Rates
     public Task<ExchangeRateDto?> GetExchangeRatesAsync() =>
         http.GetFromJsonAsync<ExchangeRateDto>("/api/exchange-rates", JsonOpts);
+
+    // Stats
+    public async Task<List<WeeklySpendPoint>?> GetWeeklySpendAsync()
+    {
+        try { return await http.GetFromJsonAsync<List<WeeklySpendPoint>>("/api/stats/weekly-spend", JsonOpts); }
+        catch { return null; }
+    }
 }

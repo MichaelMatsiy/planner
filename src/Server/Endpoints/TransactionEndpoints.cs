@@ -61,6 +61,13 @@ public static class TransactionEndpoints
             }
             if (req.Date is not null) tx.Date = req.Date.Value;
             tx.Notes = req.Notes;
+            if (req.TargetMonthId is not null)
+            {
+                var targetMonth = await db.MonthRecords
+                    .FirstOrDefaultAsync(m => m.Id == req.TargetMonthId && m.UserId == userId);
+                if (targetMonth is null) return Results.NotFound();
+                tx.MonthRecordId = req.TargetMonthId.Value;
+            }
 
             await db.SaveChangesAsync();
             return Results.Ok(MapDto(tx));

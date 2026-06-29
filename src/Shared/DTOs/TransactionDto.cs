@@ -42,4 +42,5 @@ public class UpdateTransactionRequest
     public int? CategoryId { get; set; }
     public DateOnly? Date { get; set; }
     public string? Notes { get; set; }
+    public int? TargetMonthId { get; set; }
 }

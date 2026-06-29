@@ -47,6 +47,22 @@ else
     }
     else
     {
+        @if (_weeklyPoints.Any(w => w.TotalEur > 0))
+        {
+            <MudPaper Class="pa-4 mb-6" Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:12px;">
+                <MudText Typo="Typo.subtitle2" Class="mb-2" Style="color:var(--mud-palette-text-secondary);">Weekly spending — last 10 weeks (≈ EUR, excl. Rent &amp; Utilities)</MudText>
+                <ApexChart TItem="WeeklySpendPoint" Options="_weeklyChartOptions" Height="220">
+                    <ApexPointSeries TItem="WeeklySpendPoint"
+                                     Items="_weeklyPoints"
+                                     Name="Spent"
+                                     SeriesType="SeriesType.Line"
+                                     XValue="@(x => x.Label)"
+                                     YValue="@(x => x.TotalEur)"
+                                     Color="#F44336" />
+                </ApexChart>
+            </MudPaper>
+        }
+
         @if (_months.Any(m => m.TransactionCount > 0))
         {
             <MudPaper Class="pa-4 mb-6" Elevation="0" Style="border:1px solid var(--mud-palette-lines-default); border-radius:12px;">
@@ -106,6 +122,7 @@ else
     private record BalancePoint(string Label, decimal Balance);
 
     private List<BalancePoint> _balancePoints = [];
+    private List<WeeklySpendPoint> _weeklyPoints = [];
 
     private ApexChartOptions<BalancePoint> _chartOptions = new()
     {
@@ -118,19 +135,36 @@ else
         Legend = new Legend { Position = LegendPosition.Top }
     };
 
+    private readonly ApexChartOptions<WeeklySpendPoint> _weeklyChartOptions = new()
+    {
+        Theme = new Theme { Mode = Mode.Dark },
+        Chart = new Chart { Background = "transparent", Toolbar = new Toolbar { Show = false } },
+        Stroke = new Stroke { Curve = Curve.Straight, Width = [2] },
+        Markers = new Markers { Size = [8], StrokeWidth = 0 },
+        Yaxis = [new YAxis { Labels = new YAxisLabels { Formatter = "function(v){ return v.toFixed(2) + ' €'; }" } }],
+        Tooltip = new Tooltip { Y = new TooltipY { Formatter = "function(v){ return v.toFixed(2) + ' EUR'; }" } },
+        DataLabels = new DataLabels { Enabled = false },
+        Legend = new Legend { Show = false }
+    };
+
     protected override async Task OnInitializedAsync()
     {
-        Auth.OnChange += async () => { await LoadMonths(); StateHasChanged(); };
+        Auth.OnChange += async () => { await LoadData(); StateHasChanged(); };
         if (Auth.IsAuthenticated)
-            await LoadMonths();
+            await LoadData();
         _loading = false;
     }
 
     private void NavigateToMonth(int id) => Nav.NavigateTo($"/months/{id}");
 
-    private async Task LoadMonths()
+    private async Task LoadData()
     {
-        _months = await Api.GetMonthsAsync();
+        var monthsTask = Api.GetMonthsAsync();
+        var weeklyTask = Api.GetWeeklySpendAsync();
+        await Task.WhenAll(monthsTask, weeklyTask);
+
+        _months = monthsTask.Result;
+        _weeklyPoints = weeklyTask.Result ?? [];
         _balancePoints = (_months ?? [])
             .OrderBy(m => m.Year).ThenBy(m => m.Month)
             .Select(m => new BalancePoint(m.MonthName, m.TotalIncomeEur - m.TotalOutcomeEur))
@@ -158,7 +192,7 @@ else
         if (confirmed == true)
         {
             await Api.DeleteMonthAsync(m.Id);
-            await LoadMonths();
+            await LoadData();
         }
     }
 }

@@ -101,6 +101,7 @@ app.MapTaskEndpoints();
 app.MapTransactionEndpoints();
 app.MapCategoryEndpoints();
 app.MapExchangeRateEndpoints();
+app.MapStatsEndpoints();
 
 app.MapFallbackToFile("index.html");
 

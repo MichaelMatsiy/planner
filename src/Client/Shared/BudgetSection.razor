@@ -72,6 +72,9 @@ else
                     <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
                                    Style="color:var(--mud-palette-text-secondary);"
                                    OnClick="@(() => OpenEditTransaction(t))" />
+                    <MudIconButton Icon="@Icons.Material.Filled.DriveFileMove" Size="Size.Small"
+                                   Style="color:var(--mud-palette-text-secondary);"
+                                   OnClick="@(() => MoveTransaction(t))" />
                     <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
                                    Style="color:var(--mud-palette-text-secondary);"
                                    OnClick="@(() => DeleteTx(t))" />
@@ -191,6 +194,22 @@ else
         {
             var req = (UpdateTransactionRequest)result.Data!;
             await Api.UpdateTransactionAsync(MonthId, t.Id, req);
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private async Task MoveTransaction(TransactionDto t)
+    {
+        var parameters = new DialogParameters<MoveTransactionDialog>
+        {
+            { x => x.CurrentMonthId, MonthId }
+        };
+        var dialog = await DialogService.ShowAsync<MoveTransactionDialog>("Move to Month", parameters);
+        var result = await dialog.Result;
+        if (!result!.Canceled)
+        {
+            var targetMonthId = (int)result.Data!;
+            await Api.UpdateTransactionAsync(MonthId, t.Id, new UpdateTransactionRequest { TargetMonthId = targetMonthId });
             await OnChanged.InvokeAsync();
         }
     }
